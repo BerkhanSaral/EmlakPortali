@@ -1,0 +1,231 @@
+﻿@{
+    ViewData["Title"] = "PropertyType";
+    Layout = "~/Views/Shared/_LayoutAdmin.cshtml";
+}
+
+
+<div class="row">
+    <div class="col-md-8" id="divList">
+        <div class="card">
+            <div class="card-header">
+                <h3>PropertyType</h3>
+            </div>
+            <div class="card-body">
+                <table class="table" id="tbPropertyType">
+                    <thead>
+                        <tr>
+                            <th>PropertyType Name</th>
+                            <th>Düzenleme Tarihi</th>
+                            <th>Guncelleme Tarihi</th>
+                            <th>Durumu</th>
+                            <th>İşlemler</th> <!-- Yeni sütun -->
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="card-footer"></div>
+        </div>
+    </div>
+
+    <div class="col-md-4" id="divAddUpdate">
+        <div class="card">
+            <div class="card-header"><h4>PropertyType Ekle - Güncelle</h4></div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label>PropertyType Adı</label>
+                    <input type="hidden" class="form-control" id="txtId" />
+                    <input type="text" class="form-control" id="txtName" />
+                </div>
+                <div class="mb-3 form-check">
+                    <input type="checkbox" class="form-check-input" id="cbIsActive" />
+                    <label class="form-check-label" for="cbIsActive">Aktif</label>
+                </div>
+                <div class="mb-3">0
+                    <button class="btn btn-primary" title="Kaydet" id="btnSave"><i class="fa fa-save"></i> Kaydet</button>
+                    <button class="btn btn-secondary" title="Vazgeç" id="btnCancel"><i class="fa fa-arrow-left"></i> Vazgeç</button>
+                    <button class="btn btn-warning" title="Güncelle" id="btnEdit"><i class="fa fa-edit"></i> Güncelle</button>
+                    <button class="btn btn-danger" title="Sil" id="btnDelete"><i class="fa fa-trash"></i> Sil</button>
+                    <div class="alert mt-3" id="divResult"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            var apiBaseUrl = "@ViewBag.ApiBaseURL";
+            if (!localStorage.getItem("token")) {
+                location.href = "/Login";
+                return;
+            }
+            var token = localStorage.getItem("token");
+
+            $("#btnCancel, #btnEdit, #btnDelete").hide();
+
+            // Listeyi çek
+            function GetPropertyTypeList() {
+                $.ajax({
+                    url: apiBaseUrl + "/PropertyType",
+                    type: "GET",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: function (d) {
+                        PropertyTypeToTable(d);
+                    }
+                });
+            }
+
+            function PropertyTypeToTable(data) {
+                $("#tbPropertyType tbody").empty();
+                $.each(data, function (i, item) {
+                    var bg = item.isActive ? 'bg-success' : 'bg-danger';
+                    var status = item.isActive ? 'Aktif' : 'Pasif';
+
+                    var row = `
+                        <tr>
+                            <td>${item.name}</td>
+                            <td>${FormatDate(item.created)}</td>
+                            <td>${FormatDate(item.updated)}</td>
+                            <td><span class='text-white badge ${bg}'>${status}</span></td>
+                            <td>
+                                <button class='btn btn-info btn-sm btnSelect' data-id='${item.id}'>İşlemler</button>
+                            </td>
+                        </tr>`;
+                    $("#tbPropertyType tbody").append(row);
+                });
+            }
+
+            function FormatDate(dateString) {
+                if (!dateString) return "";
+                var d = new Date(dateString);
+                return d.toLocaleDateString() + " " + d.toLocaleTimeString();
+            }
+
+            function ShowMessage(message, type) {
+                $("#divResult").stop(true, true).hide()
+                    .removeClass()
+                    .addClass("alert alert-" + type + " mt-3")
+                    .html(message)
+                    .fadeIn()
+                    .delay(3000)
+                    .fadeOut();
+            }
+
+            $(document).on("click", ".btnSelect", function () {
+                var id = $(this).data("id");
+                $.ajax({
+                    url: apiBaseUrl + "/PropertyType/" + id,
+                    type: "GET",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: function (d) {
+                        $("#txtId").val(d.id);
+                        $("#txtName").val(d.name);
+                        $("#cbIsActive").prop("checked", d.isActive);
+
+                        $("#btnSave").hide();
+                        $("#btnCancel, #btnEdit, #btnDelete").show();
+                    },
+                    error: function () {
+                        ShowMessage("Kategori bilgisi alınamadı!", "danger");
+                    }
+                });
+            });
+
+            $("#btnSave").click(function () {
+                if (!$("#txtName").val()) {
+                    ShowMessage("PropertyType Adı Giriniz!", "danger");
+                    return;
+                }
+                var category = {
+                    name: $("#txtName").val(),
+                    isActive: $("#cbIsActive").is(":checked")
+                };
+                $.ajax({
+                    url: apiBaseUrl + "/PropertyType",
+                    type: "POST",
+                    headers: { "Authorization": "Bearer " + token },
+                    data: JSON.stringify(category),
+                    contentType: "application/json",
+                    success: function (d) {
+                        ShowMessage(d.message, d.status ? "success" : "danger");
+                        if (d.status) {
+                            GetPropertyTypeList();
+                            $("#txtName").val("");
+                            $("#cbIsActive").prop("checked", false);
+                        }
+                    },
+                    error: function () {
+                        ShowMessage("PropertyType kaydedilirken hata oluştu!", "danger");
+                    }
+                });
+            });
+
+            $("#btnEdit").click(function () {
+                if (!$("#txtName").val()) {
+                    ShowMessage("PropertyType Adı Giriniz!", "danger");
+                    return;
+                }
+                var category = {
+                    id: $("#txtId").val(),
+                    name: $("#txtName").val(),
+                    isActive: $("#cbIsActive").is(":checked")
+                };
+                $.ajax({
+                    url: apiBaseUrl + "/PropertyType/" + category.id,
+                    type: "PUT",
+                    headers: { "Authorization": "Bearer " + token },
+                    data: JSON.stringify(category),
+                    contentType: "application/json",
+                    success: function (d) {
+                        ShowMessage(d.message, d.status ? "success" : "danger");
+                        if (d.status) {
+                            GetPropertyTypeList();
+                            $("#btnCancel").click();
+                        }
+                    },
+                    error: function () {
+                        ShowMessage("Güncelleme işlemi başarısız!", "danger");
+                    }
+                });
+            });
+
+            $("#btnDelete").click(function () {
+                var id = $("#txtId").val();
+                if (!id) {
+                    ShowMessage("PropertyType seçili değil!", "danger");
+                    return;
+                }
+                if (!confirm("PropertyType silinsin mi?")) return;
+
+                $.ajax({
+                    url: apiBaseUrl + "/PropertyType/" + id,
+                    type: "DELETE",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: function (d) {
+                        ShowMessage(d.message, d.status ? "success" : "danger");
+                        if (d.status) {
+                            GetPropertyTypeList();
+                            $("#btnCancel").click();
+                        }
+                    },
+                    error: function () {
+                        ShowMessage("Silme işlemi başarısız!", "danger");
+                    }
+                });
+            });
+
+            $("#btnCancel").click(function () {
+                $("#txtId").val("");
+                $("#txtName").val("");
+                $("#cbIsActive").prop("checked", false);
+                $("#btnSave").show();
+                $("#btnCancel, #btnEdit, #btnDelete").hide();
+            });
+
+            // ✅ Doğru fonksiyon ismiyle başlat
+            GetPropertyTypeList();
+        });
+    </script>
+}

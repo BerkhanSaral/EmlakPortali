@@ -1,0 +1,55 @@
+﻿@model List<PropertyDto>
+
+@{
+    ViewData["Title"] = "Emlak İlanları";
+    Layout = "~/Views/Shared/_LayoutGuest.cshtml";
+}
+
+<h1>Emlak İlanları</h1>
+
+@if (Model == null || !Model.Any())
+{
+    <p>Henüz ilan bulunmamaktadır.</p>
+}
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            const apiBaseUrl = "@ViewBag.ApiBaseURL";
+
+            $.get(`${apiBaseUrl}/Property/List`, function (data) {
+                const container = $("#propertyContainer");
+                const noData = $("#noData");
+
+                if (!data || data.length === 0) {
+                    noData.removeClass("d-none");
+                    return;
+                }
+
+                data.forEach(function (ilan) {
+                    const imageUrl = (ilan.mainImageUrl && ilan.mainImageUrl.length > 0)
+                        ? ilan.mainImageUrl[0]
+                        : 'https://via.placeholder.com/300x200.png?text=No+Image';
+
+                    const cardHtml = `
+                        <div class="col">
+                            <div class="card h-100">
+                                <img src="${imageUrl}" class="card-img-top" alt="${ilan.title}" />
+                                <div class="card-body">
+                                    <h5 class="card-title">${ilan.title}</h5>
+                                    <p class="card-text">${ilan.description}</p>
+                                    <p class="card-text"><small class="text-muted">${ilan.districtName}</small></p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    container.append(cardHtml);
+                });
+            }).fail(function () {
+                $("#noData")
+                    .removeClass("d-none")
+                    .text("İlanlar yüklenirken hata oluştu.");
+            });
+        });
+    </script>
+}

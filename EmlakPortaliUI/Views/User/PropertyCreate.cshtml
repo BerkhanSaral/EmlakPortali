@@ -1,0 +1,321 @@
+﻿@{
+    ViewData["Title"] = "İlan Ekle / Düzenle";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<h2>@ViewData["Title"]</h2>
+
+<div class="row">
+    <div class="col-md-6">
+        <form id="propertyForm">
+            <input type="hidden" id="propertyId" />
+
+            <div class="mb-3">
+                <label for="title" class="form-label">Başlık</label>
+                <input type="text" class="form-control" id="title" required />
+            </div>
+
+            <div class="mb-3">
+                <label for="description" class="form-label">Açıklama</label>
+                <textarea class="form-control" id="description" rows="3" required></textarea>
+            </div>
+
+            <div class="mb-3">
+                <label for="price" class="form-label">Fiyat (TRY)</label>
+                <input type="number" class="form-control" id="price" required />
+            </div>
+
+            <div class="mb-3">
+                <label for="squareMeter" class="form-label">Metrekare</label>
+                <input type="number" class="form-control" id="squareMeter" required />
+            </div>
+
+            <div class="mb-3">
+                <label for="roomCount" class="form-label">Oda Sayısı</label>
+                <input type="number" class="form-control" id="roomCount" required />
+            </div>
+
+            <div class="mb-3">
+                <label for="bathroomCount" class="form-label">Banyo Sayısı</label>
+                <input type="number" class="form-control" id="bathroomCount" required />
+            </div>
+
+            <div class="mb-3">
+                <label for="floor" class="form-label">Kat</label>
+                <input type="number" class="form-control" id="floor" required />
+            </div>
+
+            <div class="mb-3">
+                <label for="constructionYear" class="form-label">Yapım Yılı</label>
+                <input type="number" class="form-control" id="constructionYear" required />
+            </div>
+
+            <div class="mb-3">
+                <label for="address" class="form-label">Adres</label>
+                <input type="text" class="form-control" id="address" required />
+            </div>
+
+            <div class="mb-3">
+                <label for="propertyTypeSelect" class="form-label">İlan Tipi</label>
+                <select class="form-select" id="propertyTypeSelect" required>
+                    <option value="">İlan tipi seçiniz</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label for="citySelect" class="form-label">İl</label>
+                <select class="form-select" id="citySelect" required>
+                    <option value="">İl seçiniz</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label for="districtSelect" class="form-label">İlçe</label>
+                <select class="form-select" id="districtSelect" required>
+                    <option value="">İlçe seçiniz</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label for="appUserName" class="form-label">İlan Sahibi Kullanıcı Adı</label>
+                <input type="text" class="form-control" id="appUserName" required />
+            </div>
+
+            <div class="mb-3">
+                <label for="imageUrls" class="form-label">Resim URL'leri (virgül ile ayırınız)</label>
+                <textarea class="form-control" id="imageUrls" rows="2" placeholder="https://url1.jpg, https://url2.jpg"></textarea>
+            </div>
+
+
+            <div class="mb-3">
+                <label for="isForSale" class="form-label">Durum</label>
+                <select class="form-select" id="isForSale" required>
+                    <option value="true">Satılık</option>
+                    <option value="false">Kiralık</option>
+                </select>
+            </div>
+
+            <div class="mb-3 form-check">
+                <input type="checkbox" class="form-check-input" id="isActive" checked />
+                <label class="form-check-label" for="isActive">Aktif mi?</label>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+            <button type="button" id="cancelBtn" class="btn btn-secondary">Vazgeç</button>
+        </form>
+    </div>
+
+    <div class="col-md-6">
+        <h3>Mevcut İlanlar</h3>
+        <div id="propertyList"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            const apiBaseUrl = "@ViewBag.ApiBaseURL";
+            const token = localStorage.getItem("token");
+
+            loadCities();
+            loadPropertyTypes(); // Eksik olan çağrı buraya eklendi
+            loadProperties();
+
+            $("#citySelect").change(function () {
+                const cityName = $(this).val();
+                if (cityName) loadDistrictsByCity(cityName);
+                else $("#districtSelect").html('<option value="">İlçe seçiniz</option>');
+            });
+
+            function loadCities() {
+                $.ajax({
+                    url: apiBaseUrl + "/Location/cities",
+                    method: "GET",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: function (data) {
+                        const $city = $("#citySelect").empty().append('<option value="">İl seçiniz</option>');
+                        data.forEach(city => {
+                            $city.append(`<option value="${city.name}">${city.name}</option>`);
+                        });
+                    },
+                    error: () => alert("Şehirler yüklenirken hata oluştu.")
+                });
+            }
+
+            function loadPropertyTypes() {
+                $.ajax({
+                    url: apiBaseUrl + "/Property/propertytypes",
+                    method: "GET",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: function (data) {
+                        const $propertyTypeSelect = $("#propertyTypeSelect").empty().append('<option value="">İlan tipi seçiniz</option>');
+                        data.forEach(pt => {
+                            $propertyTypeSelect.append(`<option value="${pt.name}">${pt.name}</option>`);
+                        });
+                    },
+                    error: () => alert("İlan tipleri yüklenirken hata oluştu.")
+                });
+            }
+
+
+            function loadDistrictsByCity(cityName, callback) {
+                $.ajax({
+                    url: apiBaseUrl + "/Location/ByCityName/" + encodeURIComponent(cityName),
+                    method: "GET",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: function (data) {
+                        const $district = $("#districtSelect").empty().append('<option value="">İlçe seçiniz</option>');
+                        data.forEach(d => {
+                            $district.append(`<option value="${d.districtName}">${d.districtName}</option>`);
+                        });
+                        if (callback) callback();
+                    },
+                    error: () => alert("İlçeler yüklenirken hata oluştu.")
+                });
+            }
+
+            function loadProperties() {
+                $.ajax({
+                    url: apiBaseUrl + "/Property/GetByUser",
+                    method: "GET",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: renderProperties,
+                    error: () => alert("İlanlar yüklenirken hata oluştu.")
+                });
+            }
+
+            function renderProperties(data) {
+                const list = $("#propertyList").empty();
+                if (!data?.length) {
+                    list.html("<p>Henüz ilan yok.</p>");
+                    return;
+                }
+
+                data.forEach(p => {
+                    list.append(`
+                        <div class="card mb-2">
+                            <div class="card-body">
+                                <h5>${$("<div>").text(p.title).html()}</h5>
+                                <p>${$("<div>").text(p.description).html()}</p>
+                                <button class="btn btn-sm btn-info editBtn" data-id="${p.id}">Düzenle</button>
+                                <button class="btn btn-sm btn-danger deleteBtn" data-id="${p.id}">Sil</button>
+                            </div>
+                        </div>
+                    `);
+                });
+            }
+
+            $("#propertyForm").submit(function (e) {
+                e.preventDefault();
+
+                const id = $("#propertyId").val();
+                const isUpdate = !!id;
+                const url = isUpdate ? `${apiBaseUrl}/Property/${id}` : `${apiBaseUrl}/Property`;
+                const method = isUpdate ? "PUT" : "POST";
+
+                const dto = {
+                    id: isUpdate ? parseInt(id) : 0,
+                    title: $("#title").val(),
+                    description: $("#description").val(),
+                    price: parseFloat($("#price").val()),
+                    squareMeter: parseFloat($("#squareMeter").val()),
+                    roomCount: parseInt($("#roomCount").val()),
+                    bathroomCount: parseInt($("#bathroomCount").val()),
+                    floor: parseInt($("#floor").val()),
+                    constructionYear: parseInt($("#constructionYear").val()),
+                    isForSale: $("#isForSale").val() === "true",
+                    isActive: $("#isActive").is(":checked"),
+                    address: $("#address").val(),
+                    propertyTypeName: $("#propertyTypeSelect").val(), // Burada düzeltildi
+                    districtName: $("#districtSelect").val(),
+                    cityName: $("#citySelect").val(),
+                    appUserName: $("#appUserName").val(),
+                    images: []
+                };
+
+                const imageUrls = $("#imageUrls").val().split(',').map(x => x.trim()).filter(x => x !== "");
+                imageUrls.forEach((url, index) => {
+                    dto.images.push({
+                        url: url,
+                        isMain: index === 0 // İlk resim ana resim olarak işaretlenir
+                    });
+                });
+
+
+                $.ajax({
+                    url,
+                    method,
+                    headers: { "Authorization": "Bearer " + token },
+                    contentType: "application/json",
+                    data: JSON.stringify(dto),
+                    success: () => {
+                        alert("İşlem başarılı!");
+                        resetForm();
+                        loadProperties();
+                    },
+                    error: xhr => alert("İşlem başarısız: " + xhr.responseText)
+                });
+            });
+
+            $(document).on("click", ".deleteBtn", function () {
+                if (!confirm("İlanı silmek istediğinize emin misiniz?")) return;
+                const id = $(this).data("id");
+
+                $.ajax({
+                    url: `${apiBaseUrl}/Property/${id}`,
+                    method: "DELETE",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: () => {
+                        alert("İlan silindi.");
+                        loadProperties();
+                    },
+                    error: () => alert("İlan silinirken hata oluştu.")
+                });
+            });
+
+            $(document).on("click", ".editBtn", function () {
+                const id = $(this).data("id");
+
+                $.ajax({
+                    url: `${apiBaseUrl}/Property/${id}`,
+                    method: "GET",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: p => {
+                        $("#propertyId").val(p.id);
+                        $("#title").val(p.title);
+                        $("#description").val(p.description);
+                        $("#price").val(p.price);
+                        $("#squareMeter").val(p.squareMeter);
+                        $("#roomCount").val(p.roomCount);
+                        $("#bathroomCount").val(p.bathroomCount);
+                        $("#floor").val(p.floor);
+                        $("#constructionYear").val(p.constructionYear);
+                        $("#isForSale").val(p.isForSale.toString());
+                        $("#address").val(p.address);
+                        $("#propertyTypeSelect").val(p.propertyTypeName);
+                        $("#appUserName").val(p.appUserName);
+                        const urls = (p.images || []).map(i => i.url);
+                        $("#imageUrls").val(urls.join(", "));
+                        $("#isActive").prop("checked", p.isActive);
+                        $("#citySelect").val(p.cityName);
+
+                        loadDistrictsByCity(p.cityName, function () {
+                            $("#districtSelect").val(p.districtName);
+                        });
+                    },
+                    error: () => alert("İlan bilgileri alınamadı.")
+                });
+            });
+
+            $("#cancelBtn").click(resetForm);
+
+            function resetForm() {
+                $("#propertyForm")[0].reset();
+                $("#propertyId").val("");
+                $("#citySelect").val("");
+                $("#districtSelect").empty().append('<option value="">İlçe seçiniz</option>');
+                $("#propertyTypeSelect").val("");
+            }
+        });
+    </script>
+}

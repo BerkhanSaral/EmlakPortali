@@ -1,0 +1,387 @@
+﻿@{
+    ViewData["Title"] = "Location Management";
+    Layout = "~/Views/Shared/_LayoutAdmin.cshtml";
+}
+
+<div class="row">
+    <!-- CITY PANEL -->
+    <div class="col-md-6" id="divCityList">
+        <div class="card">
+            <div class="card-header">
+                <h3>Şehirler (Cities)</h3>
+            </div>
+            <div class="card-body">
+                <table class="table" id="tbCities">
+                    <thead>
+                        <tr>
+                            <th>Şehir Adı</th>
+                            <th>Durumu</th>
+                            <th>İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header"><h4>Şehir Ekle - Güncelle</h4></div>
+            <div class="card-body">
+                <input type="hidden" id="cityId" />
+                <div class="mb-3">
+                    <label>Şehir Adı</label>
+                    <input type="text" class="form-control" id="cityName" />
+                </div>
+                <div class="mb-3 form-check">
+                    <input type="checkbox" class="form-check-input" id="cityIsActive" checked />
+                    <label class="form-check-label" for="cityIsActive">Aktif</label>
+                </div>
+                <button class="btn btn-primary" id="btnCitySave">Kaydet</button>
+                <button class="btn btn-warning" id="btnCityUpdate" style="display:none;">Güncelle</button>
+                <button class="btn btn-secondary" id="btnCityCancel" style="display:none;">Vazgeç</button>
+                <button class="btn btn-danger" id="btnCityDelete" style="display:none;">Sil</button>
+                <div id="cityResult" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DISTRICT PANEL -->
+    <div class="col-md-6" id="divDistrictList">
+        <div class="card">
+            <div class="card-header">
+                <h3>İlçeler (Districts) - <span id="selectedCityName">[Lütfen Şehir Seçin]</span></h3>
+            </div>
+            <div class="card-body">
+                <table class="table" id="tbDistricts">
+                    <thead>
+                        <tr>
+                            <th>İlçe Adı</th>
+                            <th>Durumu</th>
+                            <th>İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header"><h4>İlçe Ekle - Güncelle</h4></div>
+            <div class="card-body">
+                <input type="hidden" id="districtId" />
+                <input type="hidden" id="districtCityId" />
+                <div class="mb-3">
+                    <label>İlçe Adı</label>
+                    <input type="text" class="form-control" id="districtName" />
+                </div>
+                <div class="mb-3 form-check">
+                    <input type="checkbox" class="form-check-input" id="districtIsActive" checked />
+                    <label class="form-check-label" for="districtIsActive">Aktif</label>
+                </div>
+                <button class="btn btn-primary" id="btnDistrictSave">Kaydet</button>
+                <button class="btn btn-warning" id="btnDistrictUpdate" style="display:none;">Güncelle</button>
+                <button class="btn btn-secondary" id="btnDistrictCancel" style="display:none;">Vazgeç</button>
+                <button class="btn btn-danger" id="btnDistrictDelete" style="display:none;">Sil</button>
+                <div id="districtResult" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            var apiBaseUrl = "@ViewBag.ApiBaseURL";
+            var token = localStorage.getItem("token");
+            if (!token) location.href = "/Login";
+
+            var selectedCity = null;
+
+            // Şehirleri getir ve tabloya bas
+            function loadCities() {
+                $.ajax({
+                    url: apiBaseUrl + "/Location/cities",
+                    type: "GET",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: function (data) {
+                        var tbody = $("#tbCities tbody").empty();
+                        data.forEach(function (city) {
+                            var statusClass = city.isActive ? "bg-success" : "bg-danger";
+                            var statusText = city.isActive ? "Aktif" : "Pasif";
+                            var tr = `<tr data-id="${city.id}" data-name="${city.name}" data-isactive="${city.isActive}">
+                                        <td>${city.name}</td>
+                                        <td><span class="badge ${statusClass}">${statusText}</span></td>
+                                        <td><button class="btn btn-sm btn-info btnSelectCity">Seç</button></td>
+                                    </tr>`;
+                            tbody.append(tr);
+                        });
+                    }
+                });
+            }
+
+            // İlçeleri seçili ile getir ve tabloya bas
+            function loadDistricts(cityId) {
+                if (!cityId) {
+                    $("#tbDistricts tbody").empty();
+                    $("#selectedCityName").text("[Lütfen Şehir Seçin]");
+                    return;
+                }
+
+                $.ajax({
+                    url: apiBaseUrl + "/Location/districts",
+                    type: "GET",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: function (data) {
+                        // Seçilen şehir id ile filtrele
+                        var filtered = data.filter(d => d.cityId === cityId);
+                        var tbody = $("#tbDistricts tbody").empty();
+                        filtered.forEach(function (district) {
+                            var statusClass = district.isActive ? "bg-success" : "bg-danger";
+                            var statusText = district.isActive ? "Aktif" : "Pasif";
+                            var tr = `<tr data-id="${district.id}" data-name="${district.districtName}" data-isactive="${district.isActive}">
+                                        <td>${district.districtName}</td>
+                                        <td><span class="badge ${statusClass}">${statusText}</span></td>
+                                        <td><button class="btn btn-sm btn-info btnSelectDistrict">Seç</button></td>
+                                    </tr>`;
+                            tbody.append(tr);
+                        });
+                        $("#selectedCityName").text(selectedCity.name);
+                    }
+                });
+            }
+
+            // Mesaj göster
+            function showMessage(selector, message, type) {
+                $(selector).stop(true, true).hide()
+                    .removeClass()
+                    .addClass("alert alert-" + type + " mt-3")
+                    .html(message)
+                    .fadeIn()
+                    .delay(3000)
+                    .fadeOut();
+            }
+
+            // Şehir seçildi
+            $(document).on("click", ".btnSelectCity", function () {
+                var tr = $(this).closest("tr");
+                selectedCity = {
+                    id: parseInt(tr.data("id")),
+                    name: tr.data("name"),
+                    isActive: tr.data("isactive") === true || tr.data("isactive") === "true"
+                };
+
+                // Şehir formunu doldur
+                $("#cityId").val(selectedCity.id);
+                $("#cityName").val(selectedCity.name);
+                $("#cityIsActive").prop("checked", selectedCity.isActive);
+                $("#btnCitySave").hide();
+                $("#btnCityUpdate, #btnCityCancel, #btnCityDelete").show();
+
+                // İlçeleri seçilen ile yükle
+                loadDistricts(selectedCity.id);
+
+                // İlçe formu temizle
+                $("#districtId").val("");
+                $("#districtName").val("");
+                $("#districtIsActive").prop("checked", true);
+                $("#btnDistrictSave").show();
+                $("#btnDistrictUpdate, #btnDistrictCancel, #btnDistrictDelete").hide();
+
+                $("#districtCityId").val(selectedCity.id);
+            });
+
+            // İlçe seçildi
+            $(document).on("click", ".btnSelectDistrict", function () {
+                var tr = $(this).closest("tr");
+                var districtId = tr.data("id");
+                var districtName = tr.data("name");
+                var districtIsActive = tr.data("isactive") === true || tr.data("isactive") === "true";
+
+                $("#districtId").val(districtId);
+                $("#districtName").val(districtName);
+                $("#districtIsActive").prop("checked", districtIsActive);
+                $("#btnDistrictSave").hide();
+                $("#btnDistrictUpdate, #btnDistrictCancel, #btnDistrictDelete").show();
+                $("#districtCityId").val(selectedCity.id);
+            });
+
+            // Şehir Kaydet
+            $("#btnCitySave").click(function () {
+                var name = $("#cityName").val().trim();
+                var isActive = $("#cityIsActive").is(":checked");
+                if (!name) {
+                    showMessage("#cityResult", "Şehir adı giriniz!", "danger");
+                    return;
+                }
+                $.ajax({
+                    url: apiBaseUrl + "/Location/cities",
+                    method: "POST",
+                    headers: { "Authorization": "Bearer " + token },
+                    contentType: "application/json",
+                    data: JSON.stringify({ name: name, isActive: isActive }),
+                    success: function (res) {
+                        showMessage("#cityResult", "Şehir başarıyla eklendi.", "success");
+                        loadCities();
+                        $("#cityName").val("");
+                        $("#cityIsActive").prop("checked", true);
+                    },
+                    error: function (xhr) {
+                        showMessage("#cityResult", xhr.responseText || "Hata oluştu.", "danger");
+                    }
+                });
+            });
+
+            // Şehir Güncelle
+            $("#btnCityUpdate").click(function () {
+                var id = $("#cityId").val();
+                var name = $("#cityName").val().trim();
+                var isActive = $("#cityIsActive").is(":checked");
+                if (!name) {
+                    showMessage("#cityResult", "Şehir adı giriniz!", "danger");
+                    return;
+                }
+                $.ajax({
+                    url: apiBaseUrl + "/Location/cities/" + id,
+                    method: "PUT",
+                    headers: { "Authorization": "Bearer " + token },
+                    contentType: "application/json",
+                    data: JSON.stringify({ id: id, name: name, isActive: isActive }),
+                    success: function () {
+                        showMessage("#cityResult", "Şehir güncellendi.", "success");
+                        loadCities();
+                    },
+                    error: function (xhr) {
+                        showMessage("#cityResult", xhr.responseText || "Hata oluştu.", "danger");
+                    }
+                });
+            });
+
+            // Şehir Sil
+            $("#btnCityDelete").click(function () {
+                var id = $("#cityId").val();
+                if (!confirm("Şehri silmek istediğinize emin misiniz?")) return;
+
+                $.ajax({
+                    url: apiBaseUrl + "/Location/cities/" + id,
+                    method: "DELETE",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: function () {
+                        showMessage("#cityResult", "Şehir silindi.", "success");
+                        loadCities();
+                        $("#cityId, #cityName").val("");
+                        $("#cityIsActive").prop("checked", true);
+                        $("#btnCitySave").show();
+                        $("#btnCityUpdate, #btnCityCancel, #btnCityDelete").hide();
+
+                        selectedCity = null;
+                        loadDistricts(null);
+                    },
+                    error: function (xhr) {
+                        showMessage("#cityResult", xhr.responseText || "Hata oluştu.", "danger");
+                    }
+                });
+            });
+
+            // Şehir Vazgeç
+            $("#btnCityCancel").click(function () {
+                $("#cityId, #cityName").val("");
+                $("#cityIsActive").prop("checked", true);
+                $("#btnCitySave").show();
+                $("#btnCityUpdate, #btnCityCancel, #btnCityDelete").hide();
+
+                selectedCity = null;
+                loadDistricts(null);
+            });
+
+            // İlçe Kaydet
+            $("#btnDistrictSave").click(function () {
+                if (!selectedCity) {
+                    showMessage("#districtResult", "Önce bir şehir seçmelisiniz.", "danger");
+                    return;
+                }
+                var name = $("#districtName").val().trim();
+                var isActive = $("#districtIsActive").is(":checked");
+                if (!name) {
+                    showMessage("#districtResult", "İlçe adı giriniz!", "danger");
+                    return;
+                }
+                $.ajax({
+                    url: apiBaseUrl + "/Location/districts",
+                    method: "POST",
+                    headers: { "Authorization": "Bearer " + token },
+                    contentType: "application/json",
+                    data: JSON.stringify({ districtName: name, cityId: selectedCity.id, isActive: isActive }),
+                    success: function () {
+                        showMessage("#districtResult", "İlçe başarıyla eklendi.", "success");
+                        loadDistricts(selectedCity.id);
+                        $("#districtName").val("");
+                        $("#districtIsActive").prop("checked", true);
+                    },
+                    error: function (xhr) {
+                        showMessage("#districtResult", xhr.responseText || "Hata oluştu.", "danger");
+                    }
+                });
+            });
+
+            // İlçe Güncelle
+            $("#btnDistrictUpdate").click(function () {
+                var id = $("#districtId").val();
+                var name = $("#districtName").val().trim();
+                var isActive = $("#districtIsActive").is(":checked");
+                if (!name) {
+                    showMessage("#districtResult", "İlçe adı giriniz!", "danger");
+                    return;
+                }
+                $.ajax({
+                    url: apiBaseUrl + "/Location/districts/" + id,
+                    method: "PUT",
+                    headers: { "Authorization": "Bearer " + token },
+                    contentType: "application/json",
+                    data: JSON.stringify({ id: id, districtName: name, cityId: selectedCity.id, isActive: isActive }),
+                    success: function () {
+                        showMessage("#districtResult", "İlçe güncellendi.", "success");
+                        loadDistricts(selectedCity.id);
+                    },
+                    error: function (xhr) {
+                        showMessage("#districtResult", xhr.responseText || "Hata oluştu.", "danger");
+                    }
+                });
+            });
+
+            // İlçe Sil
+            $("#btnDistrictDelete").click(function () {
+                var id = $("#districtId").val();
+                if (!confirm("İlçeyi silmek istediğinize emin misiniz?")) return;
+
+                $.ajax({
+                    url: apiBaseUrl + "/Location/districts/" + id,
+                    method: "DELETE",
+                    headers: { "Authorization": "Bearer " + token },
+                    success: function () {
+                        showMessage("#districtResult", "İlçe silindi.", "success");
+                        loadDistricts(selectedCity.id);
+                        $("#districtId, #districtName").val("");
+                        $("#districtIsActive").prop("checked", true);
+                        $("#btnDistrictSave").show();
+                        $("#btnDistrictUpdate, #btnDistrictCancel, #btnDistrictDelete").hide();
+                    },
+                    error: function (xhr) {
+                        showMessage("#districtResult", xhr.responseText || "Hata oluştu.", "danger");
+                    }
+                });
+            });
+
+            // İlçe Vazgeç
+            $("#btnDistrictCancel").click(function () {
+                $("#districtId, #districtName").val("");
+                $("#districtIsActive").prop("checked", true);
+                $("#btnDistrictSave").show();
+                $("#btnDistrictUpdate, #btnDistrictCancel, #btnDistrictDelete").hide();
+            });
+
+            // İlk yüklemede şehirleri yükle
+            loadCities();
+            loadDistricts(null);
+        });
+    </script>
+}
